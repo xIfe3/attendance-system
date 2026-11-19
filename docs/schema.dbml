@@ -1,0 +1,81 @@
+Enum user_role {
+  student
+  lecturer
+  admin
+}
+
+Enum session_status {
+  draft
+  open
+  closed
+}
+
+Enum attendance_method {
+  qr
+  manual
+}
+
+Table users {
+  id uuid [pk]
+  matric_no varchar [unique, note: 'null for staff']
+  email varchar [unique, not null]
+  full_name varchar [not null]
+  password_hash varchar [not null]
+  role user_role [not null]
+  created_at timestamptz
+}
+
+Table courses {
+  id uuid [pk]
+  course_code varchar [unique, not null]
+  title varchar [not null]
+  lecturer_id uuid [ref: > users.id]
+}
+
+Table enrollments {
+  course_id uuid [ref: > courses.id]
+  student_id uuid [ref: > users.id]
+  indexes { (course_id, student_id) [pk] }
+}
+
+Table class_sessions {
+  id uuid [pk]
+  course_id uuid [ref: > courses.id]
+  secret bytea [not null, note: 'per-session HMAC key']
+  status session_status [not null]
+  opens_at timestamptz
+  closes_at timestamptz
+  window_seconds int [default: 20]
+}
+
+Table devices {
+  id uuid [pk]
+  user_id uuid [ref: > users.id]
+  fingerprint varchar [not null]
+  approved boolean [default: false]
+  created_at timestamptz
+  indexes { (user_id, fingerprint) [unique] }
+}
+
+Table attendance_records {
+  id uuid [pk]
+  session_id uuid [ref: > class_sessions.id]
+  student_id uuid [ref: > users.id]
+  device_id uuid [ref: > devices.id]
+  method attendance_method [not null]
+  scanned_at timestamptz [not null, note: 'client-reported, from token window']
+  synced_at timestamptz
+  flagged boolean [default: false]
+  flag_reason varchar
+  indexes { (session_id, student_id) [unique, note: 'idempotency'] }
+}
+
+Table audit_log {
+  id uuid [pk]
+  actor_id uuid [ref: > users.id]
+  action varchar [not null]
+  target_type varchar
+  target_id uuid
+  meta jsonb
+  created_at timestamptz
+}
