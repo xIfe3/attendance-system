@@ -9,7 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@attendance/shared": "workspace:*",
+    "@app/shared": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

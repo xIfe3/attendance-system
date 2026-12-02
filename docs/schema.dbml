@@ -45,7 +45,7 @@ Table class_sessions {
   status session_status [not null]
   opens_at timestamptz
   closes_at timestamptz
-  window_seconds int [default: 20]
+  window_seconds int [default: 10]
 }
 
 Table devices {
