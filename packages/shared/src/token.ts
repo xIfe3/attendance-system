@@ -142,6 +142,51 @@ export function parseToken(token: string): ParsedToken | null {
   };
 }
 
+export async function verifyTokenSignature(
+  token: string,
+  secret: string,
+): Promise<boolean> {
+  const parsed = parseToken(token);
+  if (!parsed) {
+    return false;
+  }
+
+  try {
+    const expectedSignature = await sign(parsed.sessionId, parsed.window, secret);
+    const signatureBytes = decodeSignature(parsed.signature);
+    return Boolean(
+      signatureBytes &&
+        constantTimeSignatureMatches(signatureBytes, expectedSignature),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isTokenInsideWindow(
+  token: string,
+  opensAt: number | string | Date,
+  closesAt: number | string | Date,
+  windowSeconds = DEFAULT_WINDOW_SECONDS,
+): boolean {
+  const parsed = parseToken(token);
+  if (!parsed || !Number.isInteger(windowSeconds) || windowSeconds <= 0) {
+    return false;
+  }
+
+  const opensAtSeconds = toUnixSeconds(opensAt);
+  const closesAtSeconds = toUnixSeconds(closesAt);
+  if (!Number.isFinite(opensAtSeconds) || !Number.isFinite(closesAtSeconds)) {
+    return false;
+  }
+
+  const windowStartSeconds = parsed.window * windowSeconds;
+  return (
+    windowStartSeconds >= opensAtSeconds - windowSeconds &&
+    windowStartSeconds <= closesAtSeconds + windowSeconds
+  );
+}
+
 function constantTimeSignatureMatches(actual: Uint8Array, expected: Uint8Array): boolean {
   if (actual.length !== expected.length) {
     return false;

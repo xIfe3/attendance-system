@@ -4,9 +4,19 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { CoursesModule } from './courses/courses.module';
 import { SessionsModule } from './sessions/sessions.module';
+import { AttendanceModule } from './attendance/attendance.module';
+import { DevicesModule } from './devices/devices.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
-  imports: [AuthModule, CoursesModule, SessionsModule],
+  imports: [
+    AuthModule,
+    CoursesModule,
+    SessionsModule,
+    AttendanceModule,
+    DevicesModule,
+    ReportsModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

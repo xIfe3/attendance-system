@@ -3,19 +3,20 @@ import {
   ExecutionContext,
   Injectable,
   UnauthorizedException,
-} from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
-import type { Request } from "express";
-import { Reflector } from "@nestjs/core";
-import type { AuthenticatedRequest, AuthenticatedUser } from "./auth.types";
-import { IS_PUBLIC_KEY } from "./auth.decorators";
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import type { Request } from 'express';
+import { Reflector } from '@nestjs/core';
+import type { AuthenticatedRequest, AuthenticatedUser } from './auth.types';
+import { ALLOW_QUERY_TOKEN_KEY, IS_PUBLIC_KEY } from './auth.decorators';
+import { resolveAccessToken } from './query-token';
 
 interface JwtPayload {
   sub: string;
   matricNo: string | null;
   email: string;
   fullName: string;
-  role: AuthenticatedUser["role"];
+  role: AuthenticatedUser['role'];
 }
 
 @Injectable()
@@ -35,14 +36,22 @@ export class JwtAuthGuard implements CanActivate {
     }
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const authorization = request.headers.authorization;
-    if (!authorization?.startsWith("Bearer ")) {
-      throw new UnauthorizedException("Missing bearer token");
+    const allowQueryToken = this.reflector.getAllAndOverride<boolean>(
+      ALLOW_QUERY_TOKEN_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    const queryToken = request.query.token;
+    const token = resolveAccessToken(
+      authorization,
+      queryToken,
+      allowQueryToken,
+    );
+    if (!token) {
+      throw new UnauthorizedException('Missing bearer token');
     }
 
     try {
-      const payload = this.jwtService.verify<JwtPayload>(
-        authorization.slice("Bearer ".length),
-      );
+      const payload = this.jwtService.verify<JwtPayload>(token);
       request.user = {
         id: payload.sub,
         matricNo: payload.matricNo,
@@ -52,7 +61,7 @@ export class JwtAuthGuard implements CanActivate {
       };
       return true;
     } catch {
-      throw new UnauthorizedException("Invalid or expired access token");
+      throw new UnauthorizedException('Invalid or expired access token');
     }
   }
 }

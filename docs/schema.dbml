@@ -61,10 +61,11 @@ Table attendance_records {
   id uuid [pk]
   session_id uuid [ref: > class_sessions.id]
   student_id uuid [ref: > users.id]
-  device_id uuid [ref: > devices.id]
+  device_id uuid [ref: > devices.id, note: 'null for lecturer manual attendance marks']
   method attendance_method [not null]
   scanned_at timestamptz [not null, note: 'client-reported, from token window']
   synced_at timestamptz
+  ip_address varchar [note: 'accepted scan source IP for suspicious-pattern flagging']
   flagged boolean [default: false]
   flag_reason varchar
   indexes { (session_id, student_id) [unique, note: 'idempotency'] }

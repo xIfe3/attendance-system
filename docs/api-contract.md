@@ -64,8 +64,8 @@ The server never trusts the phone's clock. `scanned_at` stored = `window * windo
 | POST   | `/sessions/:id/close`              | lecturer (own)        | Sets status=closed, closes_at=now if earlier than planned.                                 |
 | GET    | `/sessions/:id`                    | lecturer (own)        | `SessionSummary`. Never includes `secret` (only the open response does).                   |
 | GET    | `/sessions/:id/live`               | lecturer (own)        | SSE stream, see below.                                                                     |
-| GET    | `/sessions/:id/records`            | lecturer (own)        | `SessionRecord[]`, supports `?flagged=true`.                                               |
-| POST   | `/sessions/:id/records`            | lecturer (own)        | Manual mark. `ManualMarkRequest`. Writes audit_log.                                        |
+| GET    | `/sessions/:id/records`            | lecturer (own)        | `SessionRecord[]`; `?flagged=true` returns only flagged records.                           |
+| POST   | `/sessions/:id/records`            | lecturer (own)        | Manual mark for an enrolled student. Server-timestamped, device-less, with audit_log.      |
 | DELETE | `/sessions/:id/records/:studentId` | lecturer (own)        | Remove record. Requires `reason` query param. Writes audit_log.                            |
 
 **SSE events on `/sessions/:id/live`:**
@@ -111,6 +111,10 @@ Send a `count` event on connect and a heartbeat comment every 15s. EventSource c
 | ------ | ------------------------- | --------------------- | ----------------------------------------------------------------------------- |
 | GET    | `/courses/:id/report`     | lecturer (own), admin | `CourseReport`. Per-student attendance %, at-risk list below `?threshold=75`. |
 | GET    | `/courses/:id/report.csv` | lecturer (own), admin | CSV download.                                                                 |
+
+Course percentages use closed sessions only. Students are at risk only when their
+percentage is strictly below the requested threshold; before the first session closes,
+the percentage is 0 and no student is marked at risk.
 
 ## Flagging (server-side, at sync time)
 

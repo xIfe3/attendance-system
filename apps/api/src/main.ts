@@ -7,8 +7,9 @@ async function bootstrap() {
   const environment = validateEnvironment(process.env);
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api/v1');
+  app.enableCors({ origin: environment.WEB_ORIGIN });
   app.useGlobalFilters(new HttpExceptionFilter());
   await app.listen(environment.PORT);
 }
-bootstrap();
+void bootstrap();
 import 'dotenv/config';

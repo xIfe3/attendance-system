@@ -80,11 +80,11 @@ export class CoursesService {
       throw new ForbiddenException("You do not own this course");
     }
 
-    const records = parse(file.buffer.toString("utf8"), {
+    const records = parse<Record<string, string>>(file.buffer.toString("utf8"), {
       columns: true,
       trim: true,
       skip_empty_lines: true,
-    }) as Array<Record<string, string>>;
+    });
     const matricNos = records
       .map((record) => record.matric_no?.trim())
       .filter((value): value is string => Boolean(value));

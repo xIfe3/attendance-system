@@ -1,0 +1,1 @@
+ALTER TABLE "attendance_records" ALTER COLUMN "device_id" DROP NOT NULL;

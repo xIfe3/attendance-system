@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { generateToken, parseToken, verifyToken } from "./token";
+import {
+  generateToken,
+  isTokenInsideWindow,
+  parseToken,
+  verifyToken,
+  verifyTokenSignature,
+} from "./token";
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 const SECRET = "c2VjcmV0LWtleS1mb3ItdGVzdGluZw";
@@ -63,5 +69,25 @@ describe("QR token", () => {
     await expect(
       verifyToken("not-a-token", SECRET, OPENS_AT, CLOSES_AT, 10),
     ).resolves.toBe(false);
+  });
+
+  it("separates signature verification from session-window validation", async () => {
+    const validWindowToken = await generateToken(
+      SESSION_ID,
+      SECRET,
+      OPENS_AT + 5,
+      10,
+    );
+    await expect(verifyTokenSignature(validWindowToken, SECRET)).resolves.toBe(true);
+    expect(isTokenInsideWindow(validWindowToken, OPENS_AT, CLOSES_AT, 10)).toBe(true);
+
+    const expiredToken = await generateToken(
+      SESSION_ID,
+      SECRET,
+      OPENS_AT - 60 * 60,
+      10,
+    );
+    await expect(verifyTokenSignature(expiredToken, SECRET)).resolves.toBe(true);
+    expect(isTokenInsideWindow(expiredToken, OPENS_AT, CLOSES_AT, 10)).toBe(false);
   });
 });
