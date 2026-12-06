@@ -59,3 +59,12 @@
 - Validation passed: `pnpm test` (8 shared and 16 API tests), `pnpm build`, `pnpm --filter web lint`, `pnpm --filter api lint`, and `git diff --check`.
 - The new nullable-device migration was generated. The local database already had the schema but no Drizzle migration ledger, so replaying the full migration history against that database attempted to recreate an existing enum; the migration change was applied directly for local smoke testing. A clean migration replay against a fresh database remains unverified.
 - Camera permission was not granted in the browser test environment, so physical camera scanning still needs an on-device check.
+
+## 2026-12-06
+
+- Added production Dockerfiles for the API and standalone Next.js web app, plus a Dokploy Compose stack with a private PostgreSQL service, persistent storage, health checks, and startup migrations.
+- Added Dokploy deployment instructions for domain routing, environment secrets, and one-time demo seeding. Made the seed password configurable for deployments while retaining the local demo default.
+- Verified the Compose file parses with the required environment variables, and `pnpm test`, `pnpm build`, and web lint pass.
+- Built both production images and smoke-tested the Compose stack with a fresh PostgreSQL volume. The TCP-based database health check waited until PostgreSQL accepted connections; API migrations completed before startup.
+- Confirmed PostgreSQL, API, and web all reported healthy, and the API and web returned HTTP 200 from inside the Compose network. Removed the isolated smoke-test stack after verification.
+- Dokploy deployment still requires the user's Contabo server, DNS domains, and Dokploy environment variables.

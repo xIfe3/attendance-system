@@ -3,7 +3,7 @@ import { eq, sql as drizzleSql } from 'drizzle-orm';
 import { db, sql } from './client';
 import { courses, enrollments, users } from './schema';
 
-const SEED_PASSWORD = 'Password123!';
+const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'Password123!';
 const studentNames = [
   'Adaeze Okafor',
   'Chinedu Nwosu',
@@ -74,6 +74,10 @@ function hashPassword(password: string): string {
 }
 
 async function main() {
+  if (SEED_PASSWORD.length < 12) {
+    throw new Error('SEED_PASSWORD must be at least 12 characters.');
+  }
+
   const passwordHash = hashPassword(SEED_PASSWORD);
 
   await db.transaction(async (tx) => {

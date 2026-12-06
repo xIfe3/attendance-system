@@ -1,0 +1,12 @@
+.git
+.turbo
+**/.turbo
+**/node_modules
+**/.next
+**/dist
+**/build
+**/coverage
+pgdata
+**/.env
+**/.env.*
+!**/.env.example

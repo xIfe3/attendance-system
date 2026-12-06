@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
@@ -12,4 +13,3 @@ async function bootstrap() {
   await app.listen(environment.PORT);
 }
 void bootstrap();
-import 'dotenv/config';
