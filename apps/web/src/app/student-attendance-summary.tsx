@@ -43,11 +43,9 @@ export function StudentAttendanceSummary({
   });
   const requestKey = `${studentId}:${reloadKey}`;
   const loading =
-    requestState.requestKey !== requestKey ||
-    requestState.status === "loading";
+    requestState.requestKey !== requestKey || requestState.status === "loading";
   const error =
-    requestState.requestKey === requestKey &&
-    requestState.status === "error"
+    requestState.requestKey === requestKey && requestState.status === "error"
       ? requestState.error
       : "";
   const attendance =
@@ -64,7 +62,8 @@ export function StudentAttendanceSummary({
             requestKey,
             status: "error",
             attendance: null,
-            error: "Your sign-in has expired. Sign in again to view attendance.",
+            error:
+              "Your sign-in has expired. Sign in again to view attendance.",
           });
         }
       });
@@ -120,7 +119,7 @@ export function StudentAttendanceSummary({
   return (
     <section
       className="content-section student-attendance-summary"
-      id="attendance-history"
+      id="attendance"
     >
       <div className="section-heading">
         <div>

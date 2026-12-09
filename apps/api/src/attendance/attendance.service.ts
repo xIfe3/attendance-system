@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import {
+  type AttendanceSessionCourse,
   isTokenInsideWindow,
   parseToken,
   verifyTokenSignature,
@@ -129,6 +130,35 @@ export class AttendanceService {
     }));
 
     return { courses: summaries, history };
+  }
+
+  async getSessionCourse(
+    sessionId: string,
+    student: AuthenticatedUser,
+  ): Promise<AttendanceSessionCourse> {
+    const [sessionCourse] = await db
+      .select({
+        sessionId: classSessions.id,
+        courseCode: courses.courseCode,
+        courseTitle: courses.title,
+      })
+      .from(classSessions)
+      .innerJoin(courses, eq(classSessions.courseId, courses.id))
+      .innerJoin(
+        enrollments,
+        and(
+          eq(enrollments.courseId, classSessions.courseId),
+          eq(enrollments.studentId, student.id),
+        ),
+      )
+      .where(eq(classSessions.id, sessionId))
+      .limit(1);
+
+    if (!sessionCourse) {
+      throw new NotFoundException('Session course is unavailable');
+    }
+
+    return sessionCourse;
   }
 
   private async processItem(

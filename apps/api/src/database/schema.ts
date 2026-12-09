@@ -17,6 +17,12 @@ export const userRoleEnum = pgEnum('user_role', [
   'lecturer',
   'admin',
 ]);
+export const accountStatusEnum = pgEnum('account_status', [
+  'unclaimed',
+  'pending',
+  'active',
+  'rejected',
+]);
 export const sessionStatusEnum = pgEnum('session_status', [
   'draft',
   'open',
@@ -36,10 +42,13 @@ const bytea = customType<{ data: Buffer }>({
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   matricNo: varchar('matric_no').unique(),
-  email: varchar('email').notNull().unique(),
+  email: varchar('email').unique(),
   fullName: varchar('full_name').notNull(),
   passwordHash: varchar('password_hash').notNull(),
   role: userRoleEnum('role').notNull(),
+  accountStatus: accountStatusEnum('account_status')
+    .notNull()
+    .default('active'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
 });
 

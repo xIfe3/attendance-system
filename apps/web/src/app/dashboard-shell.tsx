@@ -3,11 +3,13 @@
 import {
   ArrowRight,
   BookOpenText,
+  Camera,
   CalendarBlank,
   DoorOpen,
   GraduationCap,
   House,
   SquaresFour,
+  UserCircle,
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,13 +19,14 @@ import { UniversityBrand } from "./university-brand";
 import { LecturerWorkspace } from "./lecturer-workspace";
 import { StudentCheckIn } from "./student-check-in";
 import { StudentAttendanceSummary } from "./student-attendance-summary";
+import { CoordinatorWorkspace } from "./coordinator-workspace";
 import { attendanceDb } from "./offline-attendance";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
 interface DashboardShellProps {
-  role: "student" | "lecturer";
+  role: "student" | "lecturer" | "admin";
 }
 
 export function DashboardShell({ role }: DashboardShellProps) {
@@ -110,6 +113,12 @@ export function DashboardShell({ role }: DashboardShellProps) {
     ? [
         { label: "Overview", href: "/student", icon: House, active: true },
         {
+          label: "Check in",
+          href: "/student#check-in",
+          icon: Camera,
+          active: false,
+        },
+        {
           label: "My courses",
           href: "/student#courses",
           icon: BookOpenText,
@@ -122,30 +131,52 @@ export function DashboardShell({ role }: DashboardShellProps) {
           active: false,
         },
       ]
-    : [
-        { label: "Overview", href: "/lecturer", icon: House, active: true },
-        {
-          label: "My courses",
-          href: "/lecturer#courses",
-          icon: BookOpenText,
-          active: false,
-        },
-        {
-          label: "Sessions",
-          href: "/lecturer#sessions",
-          icon: SquaresFour,
-          active: false,
-        },
-        {
-          label: "Reports",
-          href: "/lecturer#reports",
-          icon: CalendarBlank,
-          active: false,
-        },
-      ];
+    : role === "admin"
+      ? [
+          { label: "Overview", href: "/admin", icon: House, active: true },
+          {
+            label: "Student roster",
+            href: "/admin#roster",
+            icon: GraduationCap,
+            active: false,
+          },
+          {
+            label: "Account requests",
+            href: "/admin#requests",
+            icon: UserCircle,
+            active: false,
+          },
+          {
+            label: "Courses",
+            href: "/admin#courses",
+            icon: BookOpenText,
+            active: false,
+          },
+        ]
+      : [
+          { label: "Overview", href: "/lecturer", icon: House, active: true },
+          {
+            label: "My courses",
+            href: "/lecturer#courses",
+            icon: BookOpenText,
+            active: false,
+          },
+          {
+            label: "Sessions",
+            href: "/lecturer#sessions",
+            icon: SquaresFour,
+            active: false,
+          },
+          {
+            label: "Reports",
+            href: "/lecturer#reports",
+            icon: CalendarBlank,
+            active: false,
+          },
+        ];
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${isStudent ? " student-app-shell" : ""}`}>
       <aside className="sidebar">
         <UniversityBrand className="sidebar-brand" />
         <p className="sidebar-section-label">Workspace</p>
@@ -173,9 +204,15 @@ export function DashboardShell({ role }: DashboardShellProps) {
             </span>
             <span>
               <strong>
-                {isStudent ? "Student account" : "Lecturer account"}
+                {isStudent
+                  ? "Student account"
+                  : role === "admin"
+                    ? "Coordinator account"
+                    : "Lecturer account"}
               </strong>
-              <small>{user.email}</small>
+              <small>
+                {user.email ?? user.matricNo ?? "University account"}
+              </small>
             </span>
           </div>
           <button
@@ -208,35 +245,41 @@ export function DashboardShell({ role }: DashboardShellProps) {
             <h1>
               {isStudent
                 ? `Welcome, ${user.fullName.split(" ")[0]}`
-                : "Your classes"}
+                : role === "admin"
+                  ? "Coordinate attendance"
+                  : "Your classes"}
             </h1>
             <p>
               {isStudent
-                ? "Scan a class QR code. Check-ins are saved on your device if the network drops."
-                : "Open a class session, display its rotating QR code, and follow check-ins live."}
+                ? "Scan once during class. Your check-in stays on this phone if the network drops."
+                : role === "admin"
+                  ? "Manage the student roster, review account requests, and assign courses to lecturers."
+                  : "Open a class session, display its rotating QR code, and follow check-ins live."}
             </p>
           </div>
 
-          <section className="connection-card" aria-label="Connection status">
-            <div className="connection-symbol" aria-hidden="true">
-              <CalendarBlank size={22} />
-            </div>
-            <div>
-              <h2>
-                {isStudent
-                  ? "Offline check-ins are ready"
-                  : "Class attendance tools"}
-              </h2>
-              <p>
-                {isStudent
-                  ? "Your queued scans sync automatically when the connection returns."
-                  : "QR codes refresh every 10 seconds. New check-ins appear as students sync."}
-              </p>
-            </div>
-            <span className="connection-label">
-              {isStudent ? "Offline ready" : "Live attendance"}
-            </span>
-          </section>
+          {!isStudent && (
+            <section className="connection-card" aria-label="Connection status">
+              <div className="connection-symbol" aria-hidden="true">
+                <CalendarBlank size={22} />
+              </div>
+              <div>
+                <h2>
+                  {role === "admin"
+                    ? "University attendance setup"
+                    : "Class attendance tools"}
+                </h2>
+                <p>
+                  {role === "admin"
+                    ? "Keep the roster, account access, course catalog, and lecturer assignments up to date."
+                    : "QR codes refresh every 10 seconds. New check-ins appear as students sync."}
+                </p>
+              </div>
+              <span className="connection-label">
+                {role === "admin" ? "Coordinator" : "Live attendance"}
+              </span>
+            </section>
+          )}
 
           {signOutError && (
             <div className="inline-message error-message" role="alert">
@@ -246,11 +289,21 @@ export function DashboardShell({ role }: DashboardShellProps) {
 
           {isStudent ? (
             <>
+              <section className="content-section" id="check-in">
+                <div className="section-heading">
+                  <div>
+                    <h2>Check in to class</h2>
+                    <p>Scan the QR code on your lecturer’s screen.</p>
+                  </div>
+                </div>
+                <StudentCheckIn studentId={user.id} />
+              </section>
+
               <section className="content-section" id="courses">
                 <div className="section-heading">
                   <div>
-                    <h2>My courses</h2>
-                    <p>Courses you are enrolled in</p>
+                    <h2>Your courses</h2>
+                    <p>Classes you can check in to</p>
                   </div>
                   <span className="count-label">
                     {coursesLoading
@@ -258,7 +311,6 @@ export function DashboardShell({ role }: DashboardShellProps) {
                       : `${courses.length} ${courses.length === 1 ? "course" : "courses"}`}
                   </span>
                 </div>
-
                 {coursesLoading ? (
                   <div className="course-list" aria-label="Loading courses">
                     <div className="course-skeleton" />
@@ -295,20 +347,28 @@ export function DashboardShell({ role }: DashboardShellProps) {
                 )}
               </section>
 
-              <section
-                className="content-section attendance-preview"
-                id="attendance"
-              >
-                <div className="section-heading">
-                  <div>
-                    <h2>Check in to class</h2>
-                    <p>Scan the QR code displayed by your lecturer</p>
-                  </div>
-                </div>
-                <StudentCheckIn studentId={user.id} />
-              </section>
               <StudentAttendanceSummary studentId={user.id} />
             </>
+          ) : role === "admin" ? (
+            coursesLoading ? (
+              <section
+                className="content-section"
+                aria-label="Loading coordinator workspace"
+              >
+                <div className="course-list" aria-label="Loading courses">
+                  <div className="course-skeleton" />
+                  <div className="course-skeleton" />
+                </div>
+              </section>
+            ) : coursesError ? (
+              <section className="content-section">
+                <div className="inline-message error-message" role="alert">
+                  {coursesError}
+                </div>
+              </section>
+            ) : (
+              <CoordinatorWorkspace courses={courses} />
+            )
           ) : coursesLoading ? (
             <section
               className="content-section"

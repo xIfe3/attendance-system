@@ -14,7 +14,13 @@ export default function Home() {
       return;
     }
     router.replace(
-      user ? (user.role === "student" ? "/student" : "/lecturer") : "/login",
+      user
+        ? user.role === "student"
+          ? "/student"
+          : user.role === "admin"
+            ? "/admin"
+            : "/lecturer"
+        : "/login",
     );
   }, [ready, user, router]);
 

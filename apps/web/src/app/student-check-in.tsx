@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import {
   parseToken,
+  type AttendanceSessionCourse,
   type Device,
   type RejectReason,
 } from "@app/shared";
@@ -44,6 +45,16 @@ interface CachedDevice {
   approved: boolean;
 }
 
+interface ScanConfirmation {
+  clientId: string;
+  sessionId: string;
+  status: "saved" | "synced" | "duplicate" | "rejected";
+  courseLookup: "waiting" | "loading" | "ready" | "unavailable";
+  course?: AttendanceSessionCourse;
+  courseError?: string;
+  resultMessage?: string;
+}
+
 const rejectionMessages: Record<RejectReason, string> = {
   INVALID_TOKEN: "This QR code could not be verified.",
   TOKEN_EXPIRED: "This QR code is outside the session time window.",
@@ -58,7 +69,10 @@ function messageFrom(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-async function responseError(response: Response, fallback: string): Promise<string> {
+async function responseError(
+  response: Response,
+  fallback: string,
+): Promise<string> {
   const payload = (await response.json()) as {
     error?: { message?: string };
   };
@@ -74,6 +88,20 @@ function isDevice(value: unknown): value is Device {
     typeof device.id === "string" &&
     typeof device.approved === "boolean" &&
     typeof device.fingerprint === "string"
+  );
+}
+
+function isAttendanceSessionCourse(
+  value: unknown,
+): value is AttendanceSessionCourse {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const course = value as Partial<AttendanceSessionCourse>;
+  return (
+    typeof course.sessionId === "string" &&
+    typeof course.courseCode === "string" &&
+    typeof course.courseTitle === "string"
   );
 }
 
@@ -117,15 +145,21 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
   const [isCameraStarting, setIsCameraStarting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
-  const [recentOutcomes, setRecentOutcomes] = useState<StoredAttendanceOutcome[]>([]);
+  const [recentOutcomes, setRecentOutcomes] = useState<
+    StoredAttendanceOutcome[]
+  >([]);
+  const [scanConfirmation, setScanConfirmation] =
+    useState<ScanConfirmation | null>(null);
   const [scanMessage, setScanMessage] = useState("");
   const [syncError, setSyncError] = useState("");
-  const [backgroundSyncAvailable, setBackgroundSyncAvailable] = useState<boolean | null>(null);
+  const [backgroundSyncAvailable, setBackgroundSyncAvailable] = useState<
+    boolean | null
+  >(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningRef = useRef(false);
+  const scanProcessingRef = useRef(false);
   const cameraStartingRef = useRef(false);
   const componentMountedRef = useRef(false);
-  const lastDecodedRef = useRef({ token: "", at: 0 });
   const syncingRef = useRef(false);
 
   const refreshQueueState = useCallback(async () => {
@@ -141,7 +175,9 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
 
     const accessToken = getAccessToken();
     if (!accessToken) {
-      setSyncError("Your sign-in has expired. Sign in again to sync queued check-ins.");
+      setSyncError(
+        "Your sign-in has expired. Sign in again to sync queued check-ins.",
+      );
       return;
     }
 
@@ -149,22 +185,41 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
     setIsSyncing(true);
     setSyncError("");
     try {
-      const results = await syncQueuedAttendance(accessToken, API_BASE_URL, studentId);
-      if (results.length) {
-        const acceptedCount = results.filter((result) => result.status === "accepted").length;
-        const rejectedCount = results.length - acceptedCount;
-        setScanMessage(
-          rejectedCount
-            ? `${acceptedCount} accepted; ${rejectedCount} scan${rejectedCount === 1 ? "" : "s"} need attention below.`
-            : `${acceptedCount} scan${acceptedCount === 1 ? "" : "s"} synced.`,
-        );
+      const results = await syncQueuedAttendance(
+        accessToken,
+        API_BASE_URL,
+        studentId,
+      );
+      for (const result of results) {
+        setScanConfirmation((current) => {
+          if (!current || current.clientId !== result.clientId) {
+            return current;
+          }
+          if (result.status === "rejected") {
+            return {
+              ...current,
+              status: "rejected",
+              resultMessage: rejectionMessages[result.reason],
+            };
+          }
+          return {
+            ...current,
+            status: result.duplicate ? "duplicate" : "synced",
+            resultMessage: result.duplicate
+              ? "Attendance was already recorded for this class."
+              : "Attendance recorded.",
+          };
+        });
       }
       await refreshQueueState();
     } catch (error) {
       setSyncError(
         error instanceof AttendanceSyncError && error.status === 401
           ? "Your sign-in has expired. Sign in again to sync queued check-ins."
-          : messageFrom(error, "Attendance is still queued and will retry when connected."),
+          : messageFrom(
+              error,
+              "Attendance is still queued and will retry when connected.",
+            ),
       );
       await refreshQueueState();
     } finally {
@@ -173,10 +228,88 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
     }
   }, [refreshQueueState, studentId]);
 
+  const loadSessionCourse = useCallback(
+    async (sessionId: string, clientId: string) => {
+      setScanConfirmation((current) =>
+        current?.clientId === clientId
+          ? { ...current, courseLookup: "loading", courseError: undefined }
+          : current,
+      );
+      try {
+        const accessToken = getAccessToken();
+        if (!accessToken) {
+          throw new Error(
+            "Your sign-in has expired. Sign in again to view course details.",
+          );
+        }
+        const response = await fetch(
+          `${API_BASE_URL}/attendance/sessions/${sessionId}/course`,
+          { headers: { Authorization: `Bearer ${accessToken}` } },
+        );
+        if (!response.ok) {
+          throw new Error(
+            await responseError(response, "Course details are unavailable."),
+          );
+        }
+        const payload: unknown = await response.json();
+        if (!isAttendanceSessionCourse(payload)) {
+          throw new Error("The server returned invalid course details.");
+        }
+        setScanConfirmation((current) =>
+          current?.clientId === clientId
+            ? {
+                ...current,
+                courseLookup: "ready",
+                course: payload,
+                courseError: undefined,
+              }
+            : current,
+        );
+      } catch (error) {
+        setScanConfirmation((current) =>
+          current?.clientId === clientId
+            ? {
+                ...current,
+                courseLookup: navigator.onLine ? "unavailable" : "waiting",
+                courseError: navigator.onLine
+                  ? messageFrom(error, "Course details are unavailable.")
+                  : "Course details will load when you reconnect.",
+              }
+            : current,
+        );
+      }
+    },
+    [],
+  );
+
+  const courseLookupPending = scanConfirmation?.courseLookup === "waiting";
+  const courseLookupClientId = scanConfirmation?.clientId;
+  const courseLookupSessionId = scanConfirmation?.sessionId;
+
+  useEffect(() => {
+    if (
+      !isOnline ||
+      !courseLookupPending ||
+      !courseLookupClientId ||
+      !courseLookupSessionId
+    ) {
+      return;
+    }
+    void loadSessionCourse(courseLookupSessionId, courseLookupClientId);
+  }, [
+    isOnline,
+    courseLookupClientId,
+    courseLookupPending,
+    courseLookupSessionId,
+    loadSessionCourse,
+  ]);
+
   const registerDevice = useCallback(async () => {
     const accessToken = getAccessToken();
     if (!accessToken) {
-      setDeviceError("Your sign-in has expired. Sign in again to register this device.");
+      setDeviceError(
+        "Your sign-in has expired. Sign in again to register this device.",
+      );
       return;
     }
 
@@ -192,7 +325,10 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
       const storedDevice = localStorage.getItem(deviceStorageKey);
       if (storedDevice) {
         const cached = JSON.parse(storedDevice) as CachedDevice;
-        if (typeof cached.id === "string" && typeof cached.approved === "boolean") {
+        if (
+          typeof cached.id === "string" &&
+          typeof cached.approved === "boolean"
+        ) {
           setDeviceId(cached.id);
           setDeviceApproved(cached.approved);
         }
@@ -221,7 +357,9 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
         body: JSON.stringify({ fingerprint }),
       });
       if (!response.ok) {
-        throw new Error(await responseError(response, "Unable to register this device."));
+        throw new Error(
+          await responseError(response, "Unable to register this device."),
+        );
       }
       const payload: unknown = await response.json();
       if (!isDevice(payload)) {
@@ -267,7 +405,9 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
       if (event.data?.type === "attendance-sync-complete") {
         void refreshQueueState();
       } else if (event.data?.type === "attendance-sync-auth-expired") {
-        setSyncError("Your sign-in has expired. Sign in again to sync queued check-ins.");
+        setSyncError(
+          "Your sign-in has expired. Sign in again to sync queued check-ins.",
+        );
       }
     };
 
@@ -275,94 +415,113 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
     navigator.serviceWorker?.addEventListener("message", handleWorkerMessage);
     return () => {
       window.removeEventListener("online", handleOnline);
-      navigator.serviceWorker?.removeEventListener("message", handleWorkerMessage);
+      navigator.serviceWorker?.removeEventListener(
+        "message",
+        handleWorkerMessage,
+      );
     };
   }, [refreshQueueState, registerDevice, syncNow]);
 
-  useEffect(
-    () => {
-      componentMountedRef.current = true;
-      return () => {
-        componentMountedRef.current = false;
-        const scanner = scannerRef.current;
-        if (scanner?.isScanning) {
-          void scanner
-            .stop()
-            .then(() => scanner.clear())
-            .catch((error: unknown) => {
-              console.error("Could not stop the attendance scanner cleanly.", error);
-            });
-        }
-      };
-    },
-    [],
-  );
+  useEffect(() => {
+    componentMountedRef.current = true;
+    return () => {
+      componentMountedRef.current = false;
+      const scanner = scannerRef.current;
+      if (scanner?.isScanning) {
+        void scanner
+          .stop()
+          .then(() => scanner.clear())
+          .catch((error: unknown) => {
+            console.error(
+              "Could not stop the attendance scanner cleanly.",
+              error,
+            );
+          });
+      }
+    };
+  }, []);
 
-  const stopCamera = useCallback(async () => {
+  const stopCamera = useCallback(async (): Promise<boolean> => {
     const scanner = scannerRef.current;
     if (!scanner) {
       setIsScanning(false);
       scanningRef.current = false;
-      return;
+      return true;
     }
     try {
       if (scanner.isScanning) {
         await scanner.stop();
       }
-      await scanner.clear();
-      scannerRef.current = null;
-      scanningRef.current = false;
-      setIsScanning(false);
     } catch (error) {
       setDeviceError(messageFrom(error, "Unable to stop the camera."));
+      return false;
     }
+    scanningRef.current = false;
+    setIsScanning(false);
+    try {
+      await scanner.clear();
+    } catch (error) {
+      setDeviceError(messageFrom(error, "Unable to release the camera."));
+    } finally {
+      scannerRef.current = null;
+    }
+    return true;
   }, []);
 
   const handleDecodedToken = useCallback(
     async (rawToken: string) => {
-      const now = Date.now();
-      if (
-        rawToken === lastDecodedRef.current.token &&
-        now - lastDecodedRef.current.at < 4_000
-      ) {
+      if (scanProcessingRef.current) {
         return;
       }
-      if (!getAccessToken() || !deviceId || !deviceApproved) {
-        setDeviceError("This device must be registered and approved before scanning.");
-        return;
-      }
-
       const parsed = parseToken(rawToken);
       if (!parsed) {
         setScanMessage("That QR code is not an attendance token.");
         return;
       }
 
-      lastDecodedRef.current = { token: rawToken, at: now };
+      scanProcessingRef.current = true;
+      setScanMessage("");
       try {
+        if (!(await stopCamera())) {
+          return;
+        }
+        if (!getAccessToken() || !deviceId || !deviceApproved) {
+          setDeviceError(
+            "This device must be registered and approved before scanning.",
+          );
+          return;
+        }
+
         const existing = await attendanceDb.scans
           .where("ownerId")
           .equals(studentId)
           .filter((item) => item.sessionId === parsed.sessionId)
           .first();
         if (existing) {
-          setScanMessage("This class check-in is already waiting to sync.");
+          setScanConfirmation({
+            clientId: existing.clientId,
+            sessionId: existing.sessionId,
+            status: "saved",
+            courseLookup: "waiting",
+          });
           return;
         }
 
+        const clientId = globalThis.crypto.randomUUID();
         await attendanceDb.scans.add({
-          clientId: globalThis.crypto.randomUUID(),
+          clientId,
           sessionId: parsed.sessionId,
           token: rawToken,
           deviceId,
           ownerId: studentId,
           queuedAt: Date.now(),
         });
-        setScanMessage(
-          navigator.onLine
-            ? "Check-in saved on this device. Sending it to the server…"
-            : "Check-in saved on this device. It will sync when you reconnect.",
-        );
+        setScanConfirmation({
+          clientId,
+          sessionId: parsed.sessionId,
+          status: "saved",
+          courseLookup: "waiting",
+        });
         setSyncError("");
         await refreshQueueState();
 
@@ -379,13 +538,18 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
           }
         }
       } catch (error) {
-        setDeviceError(messageFrom(error, "Could not save this check-in on the device."));
+        setScanMessage(
+          messageFrom(error, "Could not save this check-in on the device."),
+        );
+      } finally {
+        scanProcessingRef.current = false;
       }
     },
     [
       deviceApproved,
       deviceId,
       refreshQueueState,
+      stopCamera,
       studentId,
       syncNow,
     ],
@@ -401,6 +565,7 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
     }
 
     setDeviceError("");
+    setScanMessage("");
     cameraStartingRef.current = true;
     setIsCameraStarting(true);
     let scanner: Html5Qrcode | null = null;
@@ -416,7 +581,11 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
         {
           fps: 10,
           qrbox: (width, height) => {
-            const edge = Math.min(Math.floor(width * 0.8), Math.floor(height * 0.8), 300);
+            const edge = Math.min(
+              Math.floor(width * 0.8),
+              Math.floor(height * 0.8),
+              300,
+            );
             return { width: edge, height: edge };
           },
         },
@@ -443,7 +612,10 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
         }
         await scanner?.clear();
       } catch (cleanupError) {
-        console.error("Could not clean up the attendance scanner.", cleanupError);
+        console.error(
+          "Could not clean up the attendance scanner.",
+          cleanupError,
+        );
       }
       scannerRef.current = null;
       scanningRef.current = false;
@@ -465,6 +637,7 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
   }
 
   const connectionLabel = isOnline ? "Online" : "Offline";
+  const checkInError = syncError || scanMessage;
 
   return (
     <div className="student-checkin">
@@ -474,7 +647,8 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
           {connectionLabel}
         </span>
         <span className="pending-count">
-          {pendingCount} {pendingCount === 1 ? "check-in" : "check-ins"} waiting to sync
+          {pendingCount} {pendingCount === 1 ? "check-in" : "check-ins"} waiting
+          to sync
         </span>
       </div>
 
@@ -498,8 +672,8 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
           <div>
             <h3>Scan your class QR code</h3>
             <p>
-              Keep the code in view. Your check-in is saved on this device if the
-              connection drops.
+              Keep the code in view. Your check-in is saved on this device if
+              the connection drops.
             </p>
           </div>
         </div>
@@ -508,9 +682,54 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
           className="scanner-camera"
           id={SCANNER_ELEMENT_ID}
         />
+        {scanConfirmation && (
+          <div
+            className={`scan-confirmation ${
+              scanConfirmation.status === "rejected" ? "rejected" : "confirmed"
+            }`}
+            role={scanConfirmation.status === "rejected" ? "alert" : "status"}
+            aria-live="polite"
+          >
+            {scanConfirmation.status === "rejected" ? (
+              <WarningCircle size={25} weight="fill" />
+            ) : (
+              <CheckCircle size={25} weight="fill" />
+            )}
+            <div>
+              <strong>
+                {scanConfirmation.status === "rejected"
+                  ? "Check-in needs attention"
+                  : scanConfirmation.status === "synced" ||
+                      scanConfirmation.status === "duplicate"
+                    ? "You’re checked in"
+                    : "Check-in saved on this phone"}
+              </strong>
+              {scanConfirmation.course ? (
+                <span>
+                  {scanConfirmation.course.courseCode} ·{" "}
+                  {scanConfirmation.course.courseTitle}
+                </span>
+              ) : (
+                <span>
+                  {scanConfirmation.courseError ??
+                    (scanConfirmation.courseLookup === "loading"
+                      ? "Loading course details…"
+                      : "Course details will load when you reconnect.")}
+                </span>
+              )}
+              {scanConfirmation.resultMessage && (
+                <span>{scanConfirmation.resultMessage}</span>
+              )}
+            </div>
+          </div>
+        )}
         <div className="scanner-actions">
           {isScanning ? (
-            <button className="checkin-button-secondary" onClick={() => void stopCamera()} type="button">
+            <button
+              className="checkin-button-secondary"
+              onClick={() => void stopCamera()}
+              type="button"
+            >
               Stop camera
             </button>
           ) : (
@@ -525,7 +744,11 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
               ) : (
                 <Camera size={18} />
               )}
-              {isCameraStarting ? "Opening camera" : "Start camera"}
+              {isCameraStarting
+                ? "Opening camera"
+                : scanConfirmation
+                  ? "Scan another code"
+                  : "Start camera"}
             </button>
           )}
           {isOnline && pendingCount > 0 && (
@@ -544,10 +767,10 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
 
       {(scanMessage || syncError || backgroundSyncAvailable === false) && (
         <div
-          className={`inline-message ${syncError ? "error-message" : "success-message"}`}
-          role={syncError ? "alert" : "status"}
+          className={`inline-message ${checkInError ? "error-message" : "success-message"}`}
+          role={checkInError ? "alert" : "status"}
         >
-          {syncError ||
+          {checkInError ||
             (backgroundSyncAvailable === false
               ? "Check-ins sync automatically while this screen is open when you reconnect."
               : scanMessage)}
@@ -557,7 +780,11 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
       <div className="checkin-history">
         <div className="checkin-history-heading">
           <h3>Recent check-ins</h3>
-          {isSyncing && <span><ArrowClockwise className="spin" size={14} /> Syncing</span>}
+          {isSyncing && (
+            <span>
+              <ArrowClockwise className="spin" size={14} /> Syncing
+            </span>
+          )}
         </div>
         {recentOutcomes.length === 0 ? (
           <p className="checkin-history-empty">
@@ -567,7 +794,9 @@ export function StudentCheckIn({ studentId }: StudentCheckInProps) {
           <ul>
             {recentOutcomes.map((outcome) => (
               <li
-                className={outcome.status === "rejected" ? "outcome-rejected" : ""}
+                className={
+                  outcome.status === "rejected" ? "outcome-rejected" : ""
+                }
                 key={outcome.clientId}
               >
                 {outcome.status === "accepted" ? (

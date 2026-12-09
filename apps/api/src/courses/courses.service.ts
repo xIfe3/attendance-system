@@ -2,23 +2,25 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-} from "@nestjs/common";
-import { and, eq, inArray } from "drizzle-orm";
-import { parse } from "csv-parse/sync";
-import type { Course, CreateCourseRequest, ImportEnrollmentsResponse } from "@app/shared";
-import { db } from "../database/client";
-import { courses, enrollments, users } from "../database/schema";
-import type { AuthenticatedUser } from "../auth/auth.types";
+} from '@nestjs/common';
+import { and, eq, inArray } from 'drizzle-orm';
+import { parse } from 'csv-parse/sync';
+import type {
+  Course,
+  CreateCourseRequest,
+  ImportEnrollmentsResponse,
+} from '@app/shared';
+import { db } from '../database/client';
+import { courses, enrollments, users } from '../database/schema';
+import type { AuthenticatedUser } from '../auth/auth.types';
 
 @Injectable()
 export class CoursesService {
   async getCourses(user: AuthenticatedUser): Promise<Course[]> {
-    if (user.role === "admin") {
-      return this.mapCourses(
-        await db.select().from(courses),
-      );
+    if (user.role === 'admin') {
+      return this.mapCourses(await db.select().from(courses));
     }
-    if (user.role === "lecturer") {
+    if (user.role === 'lecturer') {
       return this.mapCourses(
         await db.select().from(courses).where(eq(courses.lecturerId, user.id)),
       );
@@ -41,10 +43,16 @@ export class CoursesService {
     const [lecturer] = await db
       .select({ id: users.id })
       .from(users)
-      .where(and(eq(users.id, body.lecturerId), eq(users.role, "lecturer")))
+      .where(
+        and(
+          eq(users.id, body.lecturerId),
+          eq(users.role, 'lecturer'),
+          eq(users.accountStatus, 'active'),
+        ),
+      )
       .limit(1);
     if (!lecturer) {
-      throw new NotFoundException("Lecturer not found");
+      throw new NotFoundException('Lecturer not found');
     }
 
     const [course] = await db
@@ -74,17 +82,20 @@ export class CoursesService {
       .where(eq(courses.id, courseId))
       .limit(1);
     if (!course) {
-      throw new NotFoundException("Course not found");
+      throw new NotFoundException('Course not found');
     }
-    if (actor.role === "lecturer" && course.lecturerId !== actor.id) {
-      throw new ForbiddenException("You do not own this course");
+    if (actor.role === 'lecturer' && course.lecturerId !== actor.id) {
+      throw new ForbiddenException('You do not own this course');
     }
 
-    const records = parse<Record<string, string>>(file.buffer.toString("utf8"), {
-      columns: true,
-      trim: true,
-      skip_empty_lines: true,
-    });
+    const records = parse<Record<string, string>>(
+      file.buffer.toString('utf8'),
+      {
+        columns: true,
+        trim: true,
+        skip_empty_lines: true,
+      },
+    );
     const matricNos = records
       .map((record) => record.matric_no?.trim())
       .filter((value): value is string => Boolean(value));
@@ -97,7 +108,10 @@ export class CoursesService {
       .select({ id: users.id, matricNo: users.matricNo })
       .from(users)
       .where(
-        and(eq(users.role, "student"), inArray(users.matricNo, uniqueMatricNos)),
+        and(
+          eq(users.role, 'student'),
+          inArray(users.matricNo, uniqueMatricNos),
+        ),
       );
     const foundIds = new Map(
       foundStudents.map((student) => [student.matricNo, student.id]),

@@ -10,7 +10,15 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import type { LoginRequest, LoginResponse, User, UserRole } from "@app/shared";
+import type {
+  LecturerRegistrationRequest,
+  LoginRequest,
+  LoginResponse,
+  RegistrationResponse,
+  StudentRegistrationRequest,
+  User,
+  UserRole,
+} from "@app/shared";
 import { attendanceDb } from "./offline-attendance";
 
 const API_BASE_URL =
@@ -26,13 +34,49 @@ interface AuthContextValue {
   user: User | null;
   ready: boolean;
   login: (request: LoginRequest) => Promise<User>;
+  registerStudent: (
+    request: StudentRegistrationRequest,
+  ) => Promise<RegistrationResponse>;
+  registerLecturer: (
+    request: LecturerRegistrationRequest,
+  ) => Promise<RegistrationResponse>;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function dashboardPath(role: UserRole): string {
-  return role === "student" ? "/student" : "/lecturer";
+  if (role === "student") {
+    return "/student";
+  }
+  return role === "admin" ? "/admin" : "/lecturer";
+}
+
+async function submitRegistration(
+  path: string,
+  request: StudentRegistrationRequest | LecturerRegistrationRequest,
+): Promise<RegistrationResponse> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  const payload: unknown = await response.json();
+  if (
+    !response.ok ||
+    !payload ||
+    typeof payload !== "object" ||
+    !("status" in payload) ||
+    payload.status !== "pending" ||
+    !("message" in payload) ||
+    typeof payload.message !== "string"
+  ) {
+    const errorPayload = payload as { error?: { message?: string } } | null;
+    throw new Error(
+      errorPayload?.error?.message ?? "Unable to submit registration.",
+    );
+  }
+  return payload as RegistrationResponse;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -79,7 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const currentUser = (await response.json()) as User;
           localStorage.setItem(
             STORAGE_KEY,
-            JSON.stringify({ accessToken: auth.accessToken, user: currentUser }),
+            JSON.stringify({
+              accessToken: auth.accessToken,
+              user: currentUser,
+            }),
           );
           if (active) {
             setUser(currentUser);
@@ -107,9 +154,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify(request),
     });
 
-    const payload = (await response.json()) as LoginResponse | {
-      error?: { message?: string };
-    };
+    const payload = (await response.json()) as
+      | LoginResponse
+      | {
+          error?: { message?: string };
+        };
     if (!response.ok || !("accessToken" in payload)) {
       throw new Error(
         "error" in payload && payload.error?.message
@@ -128,14 +177,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return payload.user;
   }, []);
 
+  const registerStudent = useCallback(
+    (request: StudentRegistrationRequest) =>
+      submitRegistration("/auth/register/student", request),
+    [],
+  );
+
+  const registerLecturer = useCallback(
+    (request: LecturerRegistrationRequest) =>
+      submitRegistration("/auth/register/lecturer", request),
+    [],
+  );
+
   const logout = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     setUser(null);
   }, []);
 
   const value = useMemo(
-    () => ({ user, ready, login, logout }),
-    [user, ready, login, logout],
+    () => ({ user, ready, login, registerStudent, registerLecturer, logout }),
+    [user, ready, login, registerStudent, registerLecturer, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -158,9 +219,15 @@ export function useRequireRole(role: UserRole) {
     }
     if (!user) {
       router.replace("/login");
+    } else if (role === "admin" && user.role !== role) {
+      router.replace(dashboardPath(user.role));
     } else if (role === "student" && user.role !== role) {
       router.replace(dashboardPath(user.role));
-    } else if (role === "lecturer" && user.role !== role && user.role !== "admin") {
+    } else if (
+      role === "lecturer" &&
+      user.role !== role &&
+      user.role !== "admin"
+    ) {
       router.replace(dashboardPath(user.role));
     }
   }, [ready, user, role, router]);

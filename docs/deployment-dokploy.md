@@ -39,11 +39,14 @@ Use the first generated value for `POSTGRES_PASSWORD`, another for `JWT_SECRET`,
 
 Deploy the Compose application. PostgreSQL has a persistent Docker volume. The API waits for PostgreSQL, applies Drizzle migrations on startup, and only then starts listening. Check the `api` service logs if the migration or startup health check fails.
 
-After the API reports healthy, seed the demo users once from the API container terminal:
+After the API reports healthy, open a terminal for the **api service/container** in Dokploy and run the seed script by its absolute path. This works even if the terminal starts in `/` rather than the API working directory:
 
 ```sh
-node dist/src/database/seed.js
+ls -l /workspace/apps/api/dist/src/database/seed.js
+node /workspace/apps/api/dist/src/database/seed.js
 ```
+
+If the `ls` command says the file does not exist, confirm the terminal is attached to the `api` service (not `web` or `db`). If it is the API service, redeploy/rebuild the API from the repository branch containing the current `apps/api/src/database/seed.ts` and `Dockerfile.api`, then retry. The API image build compiles the seed script into this path.
 
 All seeded users use the `SEED_PASSWORD` value configured above. For the demo flow, use lecturer `lecturer1@gouni.edu.ng` and student `GO/00001/CSC`; that student is enrolled in CSC201. The seed includes a demo admin account as well, so use a non-guessable seed password and do not treat these shared demo accounts as production identities.
 

@@ -14,7 +14,7 @@ import { resolveAccessToken } from './query-token';
 interface JwtPayload {
   sub: string;
   matricNo: string | null;
-  email: string;
+  email: string | null;
   fullName: string;
   role: AuthenticatedUser['role'];
 }

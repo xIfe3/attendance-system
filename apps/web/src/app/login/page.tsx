@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowRight, Eye, EyeSlash, GraduationCap, LockKey, UserCircle } from "@phosphor-icons/react";
+import {
+  ArrowRight,
+  Eye,
+  EyeSlash,
+  GraduationCap,
+  LockKey,
+  UserCircle,
+} from "@phosphor-icons/react";
 import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -8,20 +15,31 @@ import { useAuth } from "../providers";
 import { UniversityBrand } from "../university-brand";
 
 type LoginMode = "student" | "staff";
+type AuthIntent = "sign-in" | "register";
 
 export default function LoginPage() {
-  const { user, ready, login, logout } = useAuth();
+  const { user, ready, login, registerStudent, registerLecturer, logout } =
+    useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<LoginMode>("student");
+  const [intent, setIntent] = useState<AuthIntent>("sign-in");
   const [identifier, setIdentifier] = useState("");
+  const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [registrationMessage, setRegistrationMessage] = useState("");
 
   useEffect(() => {
     if (ready && user) {
-      router.replace(user.role === "student" ? "/student" : "/lecturer");
+      router.replace(
+        user.role === "student"
+          ? "/student"
+          : user.role === "admin"
+            ? "/admin"
+            : "/lecturer",
+      );
     }
   }, [ready, user, router]);
 
@@ -30,7 +48,28 @@ export default function LoginPage() {
     setError("");
     setSubmitting(true);
     try {
-      const signedInUser = await login({ identifier: identifier.trim(), password });
+      if (intent === "register") {
+        const result =
+          mode === "student"
+            ? await registerStudent({
+                matricNo: identifier.trim(),
+                fullName: fullName.trim(),
+                password,
+              })
+            : await registerLecturer({
+                email: identifier.trim(),
+                fullName: fullName.trim(),
+                password,
+              });
+        setRegistrationMessage(result.message);
+        setPassword("");
+        return;
+      }
+
+      const signedInUser = await login({
+        identifier: identifier.trim(),
+        password,
+      });
       if (
         (mode === "student" && signedInUser.role !== "student") ||
         (mode === "staff" && signedInUser.role === "student")
@@ -43,7 +82,11 @@ export default function LoginPage() {
         );
       }
       router.replace(
-        signedInUser.role === "student" ? "/student" : "/lecturer",
+        signedInUser.role === "student"
+          ? "/student"
+          : signedInUser.role === "admin"
+            ? "/admin"
+            : "/lecturer",
       );
     } catch (loginError) {
       setError(
@@ -59,7 +102,16 @@ export default function LoginPage() {
   function changeMode(nextMode: LoginMode) {
     setMode(nextMode);
     setIdentifier("");
+    setFullName("");
     setError("");
+    setRegistrationMessage("");
+  }
+
+  function changeIntent(nextIntent: AuthIntent) {
+    setIntent(nextIntent);
+    setError("");
+    setRegistrationMessage("");
+    setPassword("");
   }
 
   return (
@@ -91,9 +143,19 @@ export default function LoginPage() {
       <section className="login-panel">
         <div className="login-form-wrap">
           <UniversityBrand className="mobile-brand" />
-          <p className="eyebrow">Welcome back</p>
-          <h2>Sign in to continue</h2>
-          <p className="form-intro">Choose your account type to get started.</p>
+          <p className="eyebrow">
+            {intent === "register" ? "Join GOU Attendance" : "Welcome back"}
+          </p>
+          <h2>
+            {intent === "register"
+              ? "Request an account"
+              : "Sign in to continue"}
+          </h2>
+          <p className="form-intro">
+            {intent === "register"
+              ? "Use the details held by your department. A coordinator will review your request."
+              : "Choose your account type to get started."}
+          </p>
 
           <div className="login-tabs" role="tablist" aria-label="Account type">
             <button
@@ -114,11 +176,30 @@ export default function LoginPage() {
               onClick={() => changeMode("staff")}
             >
               <UserCircle size={19} />
-              Staff
+              {intent === "register" ? "Lecturer" : "Staff"}
             </button>
           </div>
 
           <form className="login-form" onSubmit={handleSubmit}>
+            {intent === "register" && (
+              <>
+                <label htmlFor="full-name">Full name</label>
+                <div className="input-wrap">
+                  <UserCircle size={19} aria-hidden="true" />
+                  <input
+                    autoComplete="name"
+                    id="full-name"
+                    name="fullName"
+                    onChange={(event) => setFullName(event.target.value)}
+                    placeholder="Enter your name as it appears in university records"
+                    required
+                    type="text"
+                    value={fullName}
+                  />
+                </div>
+              </>
+            )}
+
             <label htmlFor="identifier">
               {mode === "student" ? "Matriculation number" : "University email"}
             </label>
@@ -144,11 +225,18 @@ export default function LoginPage() {
             <div className="input-wrap">
               <LockKey size={19} aria-hidden="true" />
               <input
-                autoComplete="current-password"
+                autoComplete={
+                  intent === "register" ? "new-password" : "current-password"
+                }
                 id="password"
                 name="password"
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter your password"
+                minLength={intent === "register" ? 12 : undefined}
+                placeholder={
+                  intent === "register"
+                    ? "Use at least 12 characters"
+                    : "Enter your password"
+                }
                 required
                 type={showPassword ? "text" : "password"}
                 value={password}
@@ -169,18 +257,49 @@ export default function LoginPage() {
               </p>
             )}
 
+            {registrationMessage && (
+              <p className="inline-message success-message" role="status">
+                {registrationMessage}
+              </p>
+            )}
+
             <button
               className="button button-primary sign-in-button"
               disabled={submitting}
               type="submit"
             >
-              {submitting ? "Signing in..." : "Sign in"}
+              {submitting
+                ? intent === "register"
+                  ? "Submitting..."
+                  : "Signing in..."
+                : intent === "register"
+                  ? "Request account"
+                  : "Sign in"}
               {!submitting && <ArrowRight size={19} weight="bold" />}
             </button>
           </form>
 
+          <p className="login-help auth-mode-toggle">
+            {intent === "register" ? (
+              <>
+                Already have an account?{" "}
+                <button onClick={() => changeIntent("sign-in")} type="button">
+                  Sign in
+                </button>
+              </>
+            ) : (
+              <>
+                Need an account?{" "}
+                <button onClick={() => changeIntent("register")} type="button">
+                  Request one
+                </button>
+              </>
+            )}
+          </p>
           <p className="login-help">
-            Need help signing in? Contact your department administrator.
+            {intent === "register"
+              ? "Registration stays pending until the coordinator checks your details."
+              : "Need help signing in? Contact your department coordinator."}
           </p>
         </div>
         <footer className="login-footer">

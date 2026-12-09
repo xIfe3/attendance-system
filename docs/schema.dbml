@@ -4,6 +4,13 @@ Enum user_role {
   admin
 }
 
+Enum account_status {
+  unclaimed
+  pending
+  active
+  rejected
+}
+
 Enum session_status {
   draft
   open
@@ -18,10 +25,11 @@ Enum attendance_method {
 Table users {
   id uuid [pk]
   matric_no varchar [unique, note: 'null for staff']
-  email varchar [unique, not null]
+  email varchar [unique, note: 'optional student contact email']
   full_name varchar [not null]
   password_hash varchar [not null]
   role user_role [not null]
+  account_status account_status [not null, default: 'active']
   created_at timestamptz
 }
 

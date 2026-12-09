@@ -5,7 +5,7 @@ Types live in `packages/shared/src/types.ts` and are the source of truth. This f
 
 ## Conventions
 
-- **Auth:** `Authorization: Bearer <accessToken>` on everything except `POST /auth/login`.
+- **Auth:** `Authorization: Bearer <accessToken>` on everything except the public auth endpoints.
 - **Roles:** `student`, `lecturer`, `admin`. Wrong role returns 403.
 - **IDs:** UUIDs. **Timestamps:** ISO 8601 UTC strings.
 - **Error shape (all non-2xx):**
@@ -22,6 +22,8 @@ Types live in `packages/shared/src/types.ts` and are the source of truth. This f
   - Students log in with matric number, staff with email.
   - One lecturer per course (`courses.lecturer_id`).
   - A student's first registered device is auto-approved. Any further device is `approved=false` until an admin or lecturer approves it.
+  - Student and lecturer registrations start `pending`; a coordinator verifies the person before approval.
+  - The coordinator imports the trusted student roster and creates courses. Lecturers run sessions for assigned courses.
 
 ## QR token spec (shared, `packages/shared`)
 
@@ -43,18 +45,34 @@ The server never trusts the phone's clock. `scanned_at` stored = `window * windo
 
 ## Auth
 
-| Method | Path          | Role   | Notes                                  |
-| ------ | ------------- | ------ | -------------------------------------- |
-| POST   | `/auth/login` | public | `LoginRequest` returns `LoginResponse` |
-| GET    | `/auth/me`    | any    | returns `User`                         |
+| Method | Path                      | Role   | Notes                                                                                                  |
+| ------ | ------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| POST   | `/auth/login`             | public | `LoginRequest` returns `LoginResponse`. Only active accounts can sign in.                              |
+| POST   | `/auth/register/student`  | public | `StudentRegistrationRequest`; details must match an unclaimed roster entry. Creates a pending account. |
+| POST   | `/auth/register/lecturer` | public | `LecturerRegistrationRequest`; requires an `@gouni.edu.ng` address. Creates a pending account.         |
+| GET    | `/auth/me`                | any    | returns `User`                                                                                         |
+
+Pending accounts cannot sign in until approved by a coordinator. Matric number and university email are identifiers, not proof of identity; the coordinator must verify the person outside this system before approval. There is no email verification integration.
+
+## Coordinator
+
+| Method | Path                                       | Role  | Notes                                                                |
+| ------ | ------------------------------------------ | ----- | -------------------------------------------------------------------- |
+| POST   | `/admin/students/import`                   | admin | Multipart CSV with `matric_no,full_name`; creates unclaimed entries. |
+| GET    | `/admin/registration-requests`             | admin | Returns pending student and lecturer registrations.                  |
+| POST   | `/admin/registration-requests/:id/approve` | admin | Activates the account and writes `audit_log`.                        |
+| POST   | `/admin/registration-requests/:id/reject`  | admin | Rejects the request and writes `audit_log`.                          |
+| GET    | `/admin/lecturers`                         | admin | Returns approved lecturers available for course assignment.          |
 
 ## Courses
 
-| Method | Path                              | Role                  | Notes                                                                               |
-| ------ | --------------------------------- | --------------------- | ----------------------------------------------------------------------------------- |
-| GET    | `/courses`                        | lecturer, student     | Lecturer: own courses. Student: enrolled courses. Admin: all.                       |
-| POST   | `/courses`                        | admin                 | `CreateCourseRequest`                                                               |
-| POST   | `/courses/:id/enrollments/import` | admin, lecturer (own) | multipart CSV, column `matric_no`. Returns `ImportEnrollmentsResponse`. Idempotent. |
+| Method | Path                              | Role                  | Notes                                                                                                    |
+| ------ | --------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------- |
+| GET    | `/courses`                        | lecturer, student     | Lecturer: own courses. Student: enrolled courses. Admin: all.                                            |
+| POST   | `/courses`                        | admin                 | `CreateCourseRequest`; lecturer must be approved.                                                        |
+| POST   | `/courses/:id/enrollments/import` | admin, lecturer (own) | Multipart CSV, column `matric_no`. Idempotent. Admin may enroll roster entries before students register. |
+
+Coordinator setup order: import the student roster, create a course and assign an approved lecturer, then import that course's enrollment CSV. Students can request an account only for an unclaimed roster entry; the account becomes usable after coordinator approval.
 
 ## Sessions
 
@@ -80,10 +98,11 @@ Send a `count` event on connect and a heartbeat comment every 15s. EventSource c
 
 ## Attendance (student)
 
-| Method | Path               | Role    | Notes                                                       |
-| ------ | ------------------ | ------- | ----------------------------------------------------------- |
-| POST   | `/attendance/sync` | student | Batch. `SyncRequest` returns `SyncResponse`.                |
-| GET    | `/attendance/me`   | student | `MyAttendanceResponse`: per-course percentage plus history. |
+| Method | Path                              | Role    | Notes                                                                                                                                          |
+| ------ | --------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/attendance/sync`                | student | Batch. `SyncRequest` returns `SyncResponse`.                                                                                                   |
+| GET    | `/attendance/me`                  | student | `MyAttendanceResponse`: per-course percentage plus history.                                                                                    |
+| GET    | `/attendance/sessions/:id/course` | student | Returns `AttendanceSessionCourse` only when the student is enrolled in that session's course; otherwise 404. Never returns the session secret. |
 
 **Sync rules:**
 

@@ -1,10 +1,10 @@
-import type { UserRole } from "@app/shared";
-import type { Request } from "express";
+import type { UserRole } from '@app/shared';
+import type { Request } from 'express';
 
 export interface AuthenticatedUser {
   id: string;
   matricNo: string | null;
-  email: string;
+  email: string | null;
   fullName: string;
   role: UserRole;
 }

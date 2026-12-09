@@ -1853,3 +1853,515 @@ input:focus-visible {
     justify-self: start;
   }
 }
+
+.student-app-shell {
+  color-scheme: light;
+  --page: #f5f7f5;
+  --surface: #ffffff;
+  --surface-muted: #edf2ef;
+  --text: #1d2923;
+  --text-muted: #65726b;
+  --line: #dce5df;
+  --accent: #315a48;
+  --accent-fill: #315a48;
+  --accent-hover: #264a3a;
+  --accent-soft: #e8f0eb;
+  --success: #246842;
+  --success-soft: #e8f3eb;
+  --danger: #a33e39;
+  --danger-soft: #faedeb;
+}
+
+.student-app-shell .sidebar {
+  border-right-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.student-app-shell .sidebar-section-label,
+.student-app-shell .role-chip small {
+  color: var(--text-muted);
+}
+
+.student-app-shell .side-link {
+  color: var(--text-muted);
+}
+
+.student-app-shell .side-link:hover,
+.student-app-shell .side-link.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.student-app-shell .side-link.active {
+  border-left-color: var(--accent-fill);
+}
+
+.student-app-shell .role-avatar {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.student-app-shell .sidebar-bottom {
+  border-top-color: var(--line);
+}
+
+.student-app-shell .dashboard-header {
+  border-bottom-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.student-app-shell .header-account {
+  color: var(--text-muted);
+}
+
+.student-app-shell .dashboard-content {
+  width: min(100%, 960px);
+  padding-top: 36px;
+}
+
+.student-app-shell .welcome-block {
+  margin-bottom: 24px;
+}
+
+.student-app-shell .welcome-block h1 {
+  font-size: clamp(30px, 3.2vw, 40px);
+  letter-spacing: -0.06em;
+  text-wrap: balance;
+}
+
+.student-app-shell .welcome-block > p:last-child {
+  max-width: 48ch;
+}
+
+.student-app-shell .content-section {
+  margin-top: 30px;
+}
+
+.student-app-shell .section-heading {
+  margin-bottom: 12px;
+}
+
+.student-app-shell .section-heading h2 {
+  font-size: 17px;
+}
+
+.student-app-shell .section-heading p {
+  font-size: 13px;
+}
+
+.student-app-shell .course-list {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.student-app-shell .course-row {
+  min-height: 68px;
+  padding-right: 4px;
+  padding-left: 4px;
+}
+
+.student-app-shell .course-row + .course-row {
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.student-app-shell .course-code {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.student-app-shell .checkin-status-row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.student-app-shell .pending-count {
+  font-size: 12px;
+}
+
+.student-app-shell .device-status {
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--success-soft);
+  font-size: 13px;
+}
+
+.student-app-shell .device-status.pending,
+.student-app-shell .device-status[role="alert"] {
+  background: var(--surface-muted);
+}
+
+.student-app-shell .device-status[role="alert"] {
+  background: var(--danger-soft);
+}
+
+.student-app-shell .scanner-panel {
+  padding: clamp(16px, 3vw, 22px);
+  border-color: var(--line);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgb(34 61 46 / 5%);
+}
+
+.student-app-shell .scanner-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.student-app-shell .scanner-instructions h3 {
+  font-size: 15px;
+}
+
+.student-app-shell .scanner-instructions p {
+  font-size: 13px;
+}
+
+.student-app-shell .scanner-actions {
+  justify-content: flex-start;
+  margin-top: 16px;
+}
+
+.student-app-shell .checkin-button-primary {
+  min-height: 46px;
+  padding-right: 17px;
+  padding-left: 17px;
+  background: var(--accent-fill);
+}
+
+.student-app-shell .checkin-button-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.student-app-shell .scan-confirmation {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  align-items: start;
+  gap: 11px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--success) 22%, var(--line));
+  border-radius: 12px;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.student-app-shell .scan-confirmation > svg {
+  margin-top: 1px;
+}
+
+.student-app-shell .scan-confirmation > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.student-app-shell .scan-confirmation strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.student-app-shell .scan-confirmation span {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.student-app-shell .scan-confirmation.rejected {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--line));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.student-app-shell .checkin-history {
+  padding: 4px 0 0;
+  border: 0;
+  background: transparent;
+}
+
+.student-app-shell .attendance-course-row {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.student-app-shell .attendance-history {
+  background: var(--surface);
+}
+
+.auth-mode-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.coordinator-workspace {
+  display: grid;
+  gap: 30px;
+}
+
+.coordinator-section {
+  margin-top: 0;
+}
+
+.coordinator-upload,
+.coordinator-course-form,
+.coordinator-course,
+.registration-request-list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.coordinator-upload {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.8fr) minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+}
+
+.coordinator-upload label,
+.coordinator-enrollment-form label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.coordinator-upload p,
+.coordinator-hint {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.coordinator-upload input[type="file"],
+.coordinator-enrollment-form input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.registration-request-list {
+  display: grid;
+  margin: 0;
+  padding: 0 18px;
+  list-style: none;
+}
+
+.registration-request-list > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 0;
+}
+
+.registration-request-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.registration-request-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.request-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.registration-request-person > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.registration-request-person strong,
+.registration-request-person span,
+.registration-request-person small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.registration-request-person strong {
+  font-size: 13px;
+}
+
+.registration-request-person span,
+.registration-request-person small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.registration-request-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.coordinator-course-form {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr 1fr auto;
+  align-items: end;
+  gap: 12px;
+  padding: 18px;
+}
+
+.coordinator-course-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.coordinator-course-form input,
+.coordinator-course-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.coordinator-course-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.coordinator-course {
+  padding: 16px 18px;
+}
+
+.coordinator-course-heading {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(120px, auto);
+  align-items: center;
+  gap: 12px;
+}
+
+.coordinator-course-heading > div:nth-child(2) {
+  display: grid;
+  gap: 4px;
+}
+
+.coordinator-course-heading strong {
+  font-size: 13px;
+}
+
+.coordinator-course-heading span,
+.coordinator-course-heading small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.coordinator-course-heading small {
+  text-align: right;
+}
+
+.coordinator-enrollment-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.coordinator-enrollment-form label {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .student-app-shell .dashboard-content {
+    padding: 24px 18px 48px;
+  }
+
+  .student-app-shell .welcome-block {
+    margin-bottom: 20px;
+  }
+
+  .student-app-shell .content-section {
+    margin-top: 26px;
+  }
+
+  .student-app-shell .scanner-panel {
+    padding: 16px;
+  }
+
+  .student-app-shell .scanner-actions .checkin-button-primary {
+    width: 100%;
+  }
+
+  .coordinator-upload,
+  .coordinator-course-form {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-request-list {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .registration-request-list > li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .registration-request-actions {
+    width: 100%;
+  }
+
+  .registration-request-actions > button {
+    flex: 1;
+  }
+
+  .coordinator-course-heading {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .coordinator-course-heading small {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .coordinator-enrollment-form {
+    grid-template-columns: 1fr;
+  }
+
+  .coordinator-enrollment-form label {
+    grid-column: 1;
+  }
+}

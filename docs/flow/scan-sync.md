@@ -1,3 +1,13 @@
+## Account and course setup
+
+1. The coordinator imports the trusted student roster from a CSV with `matric_no` and `full_name` columns. These entries are not sign-in accounts yet.
+2. The coordinator reviews student and lecturer account requests against university records and approves or rejects each request. Approval decisions are written to `audit_log`.
+3. Students request accounts using the matric number and name in the roster. Lecturers request accounts with their university email. Both remain pending until approved.
+4. The coordinator creates courses, assigns approved lecturers, and imports enrolled students using a CSV with a `matric_no` column.
+5. Approved students sign in with their matric number; approved staff sign in with their university email. Lecturers can then open sessions only for their assigned courses.
+
+This is a manual verification flow: the system does not send email verification codes or connect to a university identity provider.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -11,14 +21,23 @@ sequenceDiagram
     A->>D: status=open, opens_at=now
     A-->>L: session secret (for local QR generation)
 
-    loop every 20s
+    loop every 10s by default
         L->>L: token = id.window.HMAC(secret, id|window)
         L->>L: render QR
     end
 
     S->>S: scan QR, parse token
     S->>Q: save {clientUUID, sessionId, token, deviceId}
-    S-->>S: show "Recorded" (optimistic)
+    S-->>S: stop camera and show that the scan is saved locally
+
+    alt online
+        S->>A: GET /attendance/sessions/:id/course
+        A->>D: check session + student enrollment
+        A-->>S: course code and title (no session secret)
+        S-->>S: show course name with check-in status
+    else offline
+        S-->>S: say course details will load when reconnected
+    end
 
     alt online
         S->>A: POST /attendance/sync [batch]

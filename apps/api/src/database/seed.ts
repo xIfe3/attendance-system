@@ -1,5 +1,5 @@
-import { randomBytes, scryptSync } from 'node:crypto';
 import { eq, sql as drizzleSql } from 'drizzle-orm';
+import { hashPassword } from '../auth/password';
 import { db, sql } from './client';
 import { courses, enrollments, users } from './schema';
 
@@ -66,12 +66,6 @@ const studentNames = [
   'Rose Iroegbu',
   'Chukwuemeka Alozie',
 ];
-
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const key = scryptSync(password, salt, 64).toString('hex');
-  return `scrypt:${salt}:${key}`;
-}
 
 async function main() {
   if (SEED_PASSWORD.length < 12) {

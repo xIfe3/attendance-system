@@ -2,6 +2,7 @@
 // Source of truth for the API contract. Imported by both apps/api and apps/web.
 
 export type UserRole = "student" | "lecturer" | "admin";
+export type AccountStatus = "unclaimed" | "pending" | "active" | "rejected";
 export type SessionStatus = "draft" | "open" | "closed";
 export type AttendanceMethod = "qr" | "manual";
 
@@ -29,7 +30,7 @@ export interface ApiError {
 export interface User {
   id: string;
   matricNo: string | null; // null for staff
-  email: string;
+  email: string | null;
   fullName: string;
   role: UserRole;
 }
@@ -39,9 +40,35 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface StudentRegistrationRequest {
+  matricNo: string;
+  fullName: string;
+  password: string;
+}
+
+export interface LecturerRegistrationRequest {
+  email: string;
+  fullName: string;
+  password: string;
+}
+
+export interface RegistrationResponse {
+  status: "pending";
+  message: string;
+}
+
 export interface LoginResponse {
   accessToken: string;
   user: User;
+}
+
+export interface RegistrationRequestSummary {
+  id: string;
+  matricNo: string | null;
+  email: string | null;
+  fullName: string;
+  role: UserRole;
+  createdAt: string | null;
 }
 
 // ---------- Courses ----------
@@ -63,6 +90,12 @@ export interface ImportEnrollmentsResponse {
   enrolled: number;
   alreadyEnrolled: number;
   unknownMatricNos: string[];
+}
+
+export interface ImportStudentRosterResponse {
+  created: number;
+  alreadyPresent: number;
+  invalidRows: number;
 }
 
 // ---------- Sessions ----------
@@ -158,6 +191,12 @@ export interface AttendanceHistoryEntry {
 export interface MyAttendanceResponse {
   courses: CourseAttendanceSummary[];
   history: AttendanceHistoryEntry[];
+}
+
+export interface AttendanceSessionCourse {
+  sessionId: string;
+  courseCode: string;
+  courseTitle: string;
 }
 
 // ---------- Devices ----------
